@@ -4,25 +4,30 @@
 #include <iostream>
 #include <vector>
 #include <string>
+#include <unordered_map>
 
 struct Domino
 {
-   std::string blueSymbol;
-   std::string redSymbol;
+    std::string blueSymbol;
+    std::string redSymbol;
 
-   Domino(std::string theBlueSymbol, std::string theRedSymbol);
+    Domino(std::string theBlueSymbol, std::string theRedSymbol);
 };
 
 class DominoLineBuilder
 {
-  public:
+public:
     DominoLineBuilder(unsigned long int totalNumberOfDominoes, std::istream& dominoInputData);
     bool nextRight();
     void displayLine(std::ostream& theOutputStream);
 
-  private:
+private:
     std::vector<Domino> disorderedDominoes;
     std::vector<Domino> orderedLine;
+
+    // Task B optimisation: fast lookup by required blue symbol.
+    // In my dataset, each symbol appears exactly once as blue, so this map is safe.
+    std::unordered_map<std::string, Domino> remainingByBlue;
 };
 
 #endif

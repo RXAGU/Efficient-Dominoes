@@ -1,48 +1,79 @@
-#innclude "dominolinebuilder.h"
+#include "dominolinebuilder.h"
+
+#include <utility> // std::move
 
 Domino::Domino(std::string theBlueSymbol, std::string theRedSymbol)
 {
-   blueSymbol = theBlueSymbol;
-   redSymbol = theRedSymbol;
+    blueSymbol = std::move(theBlueSymbol);
+    redSymbol = std::move(theRedSymbol);
 }
 
-DominoLineBuilder::DominoLineBuilder(unsigned long int totalNumberOfDominoes, std::istream& dominoInputData)
+DominoLineBuilder::DominoLineBuilder(unsigned long int totalNumberOfDominoes,
+    std::istream& dominoInputData)
 {
-   for (unsigned long int i = 0; i < totalNumberOfDominoes; ++i)
-   {
-       std::string aBlueSymbol, aRedSymbol;
-       std::getline(dominoInputData, aBlueSymbol, ':');
-       std::getline(dominoInputData, aRedSymbol, '\n');
+    disorderedDominoes.reserve(totalNumberOfDominoes);
+    orderedLine.reserve(totalNumberOfDominoes);
+    remainingByBlue.reserve(static_cast<size_t>(totalNumberOfDominoes));
 
-       disorderedDominoes.push_back(Domino(aBlueSymbol,aRedSymbol));
-   }
+    for (unsigned long int i = 0; i < totalNumberOfDominoes; ++i)
+    {
+        std::string aBlueSymbol, aRedSymbol;
+        std::getline(dominoInputData, aBlueSymbol, ':');
+        std::getline(dominoInputData, aRedSymbol, '\n');
+
+        Domino d(aBlueSymbol, aRedSymbol);
+
+        // Keep input order so we can still take the LAST domino as the first in the line.
+        disorderedDominoes.push_back(d);
+
+        // Index remaining dominoes by their blue symbol.
+        // (Safe because each symbol appears exactly once as blue in this dataset.)
+        remainingByBlue.emplace(d.blueSymbol, d);
+    }
 }
 
 bool DominoLineBuilder::nextRight()
 {
-   if (orderedLine.empty())
-   {
-      orderedLine.push_back(disorderedDominoes.back());
-      disorderedDominoes.pop_back();
-      return true;
-   }
+    // First domino: last from input stream 
+    if (orderedLine.empty())
+    {
+        if (disorderedDominoes.empty())
+        {
+            return false;
+        }
 
-   for (Domino currentDomino : disorderedDominoes)
-   {
-      if (currentDomino.blueSymbol == orderedLine.back().redSymbol)
-      {
-         orderedLine.push_back(currentDomino);
-         return true;
-      }
-   }
+        Domino first = disorderedDominoes.back();
+        disorderedDominoes.pop_back();
 
-   return false;
+        orderedLine.push_back(first);
+
+        // Remove so it cannot be reused.
+        remainingByBlue.erase(first.blueSymbol);
+
+        return true;
+    }
+
+    // Need a domino whose BLUE matches the current right RED.
+    const std::string& requiredBlue = orderedLine.back().redSymbol;
+
+    auto it = remainingByBlue.find(requiredBlue);
+    if (it == remainingByBlue.end())
+    {
+        return false;
+    }
+
+    orderedLine.push_back(it->second);
+
+    // Remove so it cannot be reused.
+    remainingByBlue.erase(it);
+
+    return true;
 }
 
 void DominoLineBuilder::displayLine(std::ostream& outputStream)
 {
-   for (Domino eachDomino : orderedLine)
-   {
-      outputStream << eachDomino.blueSymbol << ':' << eachDomino.redSymbol << ' ';
-   }
+    for (const Domino& eachDomino : orderedLine)
+    {
+        outputStream << eachDomino.blueSymbol << ':' << eachDomino.redSymbol << ' ';
+    }
 }
